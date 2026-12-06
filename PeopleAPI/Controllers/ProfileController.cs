@@ -45,11 +45,11 @@ namespace PeopleAPI.Controllers
         public async Task<IActionResult> GetCurrentUserProfile([FromHeader(Name = "Authorization")] string authHeader)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var identityUser = await GetUserFromIdentityAPI(authHeader.Substring(7));
             if (string.IsNullOrEmpty(identityUser?.Id))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var userProfile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == identityUser.Id);
             if (userProfile == null)
@@ -58,7 +58,7 @@ namespace PeopleAPI.Controllers
                 {
                     Id = Guid.NewGuid().ToString(),
                     UserId = identityUser.Id,
-                    FullName = string.IsNullOrWhiteSpace(identityUser.FullName) ? "Nowy Użytkownik" : identityUser.FullName,
+                    FullName = string.IsNullOrWhiteSpace(identityUser.FullName) ? "New user" : identityUser.FullName,
                     Email = identityUser.Email ?? "",
                     Bio = "",
                     Location = "",
@@ -76,15 +76,15 @@ namespace PeopleAPI.Controllers
         public async Task<IActionResult> UpdateProfile([FromHeader(Name = "Authorization")] string authHeader, [FromBody] UpdateProfileDto updatedProfile)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var identityUser = await GetUserFromIdentityAPI(authHeader.Substring(7));
             if (string.IsNullOrEmpty(identityUser?.Id))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var profile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == identityUser.Id);
             if (profile == null)
-                return NotFound("Profil nie istnieje.");
+                return NotFound("Profile not found.");
 
             profile.FullName = updatedProfile.FullName;
             profile.Email = updatedProfile.Email ?? profile.Email;

@@ -85,13 +85,13 @@ namespace PostAPI.Controllers
             [FromBody] CreatePostDto request)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var user = await GetUserFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(user?.Id))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var post = new Post
             {
@@ -115,16 +115,16 @@ namespace PostAPI.Controllers
             [FromBody] CreateCommentDto request)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var user = await GetUserFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(user?.Id))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var post = await _context.Posts.FindAsync(postId);
-            if (post == null) return NotFound("Post nie znaleziony.");
+            if (post == null) return NotFound("Post not found.");
 
             var comment = new Comment
             {
@@ -148,19 +148,19 @@ namespace PostAPI.Controllers
             string postId)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var post = await _context.Posts.Include(p => p.Likes).FirstOrDefaultAsync(p => p.Id == postId);
-            if (post == null) return NotFound("Post nie znaleziony.");
+            if (post == null) return NotFound("Post not found.");
 
             if (post.Likes.Any(l => l.UserId == userId))
-                return BadRequest("Już polubiłeś ten post.");
+                return BadRequest("You already liked this post.");
 
             var like = new Like
             {
@@ -173,7 +173,7 @@ namespace PostAPI.Controllers
             _context.Likes.Add(like);
             await _context.SaveChangesAsync();
 
-            return Ok("Polubiono post.");
+            return Ok("Post liked.");
         }
     }
 }

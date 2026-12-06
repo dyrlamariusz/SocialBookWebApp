@@ -47,23 +47,23 @@ public class LikeController : ControllerBase
         string postId)
     {
         if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-            return Unauthorized("Brak tokena autoryzacyjnego.");
+            return Unauthorized("Missing authorization token.");
 
         var token = authHeader.Substring(7);
         var userId = await GetUserIdFromIdentityAPI(token);
 
         if (string.IsNullOrEmpty(userId))
-            return Unauthorized("Nie można zweryfikować użytkownika.");
+            return Unauthorized("Could not verify the user.");
 
         var post = await _context.Posts.FindAsync(postId);
         if (post == null)
-            return NotFound("Post nie znaleziony.");
+            return NotFound("Post not found.");
 
         var existingLike = await _context.Likes
             .FirstOrDefaultAsync(l => l.PostId == postId && l.UserId == userId);
 
         if (existingLike != null)
-            return BadRequest("Już polubiłeś ten post.");
+            return BadRequest("You already liked this post.");
 
         var like = new Like
         {
@@ -76,6 +76,6 @@ public class LikeController : ControllerBase
         _context.Likes.Add(like);
         await _context.SaveChangesAsync();
 
-        return Ok("Polubiono post.");
+        return Ok("Post liked.");
     }
 }

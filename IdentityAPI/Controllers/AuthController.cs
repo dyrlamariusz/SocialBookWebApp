@@ -30,13 +30,13 @@ namespace IdentityAPI.Controllers
         {
             if (request == null)
             {
-                return BadRequest("Nieprawidłowe dane rejestracji.");
+                return BadRequest("Invalid registration data.");
             }
 
             var existingUser = await _userManager.FindByNameAsync(request.Username);
             if (existingUser != null)
             {
-                return BadRequest("Użytkownik o tej nazwie już istnieje.");
+                return BadRequest("A user with this name already exists.");
             }
 
             var user = new ApplicationUser
@@ -52,7 +52,7 @@ namespace IdentityAPI.Controllers
                 return BadRequest(result.Errors);
             }
 
-            return Ok("Rejestracja zakończona sukcesem.");
+            return Ok("Registration successful.");
         }
 
         [HttpPost("login")]
@@ -60,13 +60,13 @@ namespace IdentityAPI.Controllers
         {
             if (request == null)
             {
-                return BadRequest("Nieprawidłowe dane logowania.");
+                return BadRequest("Invalid username or password.");
             }
 
             var user = await _userManager.FindByNameAsync(request.Username);
             if (user == null || !await _userManager.CheckPasswordAsync(user, request.Password))
             {
-                return Unauthorized("Nieprawidłowe dane logowania.");
+                return Unauthorized("Invalid username or password.");
             }
 
             var token = GenerateJwtToken(user);

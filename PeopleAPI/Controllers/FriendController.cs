@@ -47,13 +47,13 @@ namespace PeopleAPI.Controllers
         public async Task<IActionResult> GetSuggestedFriends([FromHeader(Name = "Authorization")] string authHeader)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var friendIds = await _context.Friendships
                 .Where(f => f.UserId == userId || f.FriendId == userId)
@@ -76,29 +76,29 @@ namespace PeopleAPI.Controllers
             string friendId)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             if (userId == friendId)
-                return BadRequest("Nie możesz dodać siebie do znajomych.");
+                return BadRequest("You cannot add yourself as a friend.");
 
             var userProfile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == userId);
             var friendProfile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == friendId);
 
             if (userProfile == null || friendProfile == null)
-                return NotFound("Nie znaleziono użytkownika lub znajomego.");
+                return NotFound("User or friend not found.");
 
             var existingFriendship = await _context.Friendships.FirstOrDefaultAsync(f =>
                 (f.UserId == userId && f.FriendId == friendId) ||
                 (f.UserId == friendId && f.FriendId == userId));
 
             if (existingFriendship != null)
-                return BadRequest("Już jesteście znajomymi.");
+                return BadRequest("You are already friends.");
 
             var friendship = new Friendship
             {
@@ -110,7 +110,7 @@ namespace PeopleAPI.Controllers
             _context.Friendships.Add(friendship);
             await _context.SaveChangesAsync();
 
-            return Ok("Dodano do znajomych.");
+            return Ok("Friend added.");
         }
     }
 }

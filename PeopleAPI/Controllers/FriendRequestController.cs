@@ -46,28 +46,28 @@ namespace PeopleAPI.Controllers
             string receiverId)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var senderId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(senderId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             if (senderId == receiverId)
-                return BadRequest("Nie możesz wysłać zaproszenia do siebie.");
+                return BadRequest("You cannot send a friend request to yourself.");
 
             var existingRequest = await _context.FriendRequests
                 .FirstOrDefaultAsync(fr => fr.SenderId == senderId && fr.ReceiverId == receiverId);
 
             if (existingRequest != null)
-                return BadRequest("Zaproszenie już zostało wysłane.");
+                return BadRequest("Friend request already sent.");
 
             var existingFriendship = await _context.Friendships
                 .FirstOrDefaultAsync(f => (f.UserId == senderId && f.FriendId == receiverId) || (f.UserId == receiverId && f.FriendId == senderId));
 
             if (existingFriendship != null)
-                return BadRequest("Już jesteście znajomymi.");
+                return BadRequest("You are already friends.");
 
             var friendRequest = new FriendRequest
             {
@@ -81,7 +81,7 @@ namespace PeopleAPI.Controllers
             _context.FriendRequests.Add(friendRequest);
             await _context.SaveChangesAsync();
 
-            return Ok("Zaproszenie wysłane.");
+            return Ok("Friend request sent.");
         }
 
         [HttpPost("{requestId}/accept")]
@@ -90,17 +90,17 @@ namespace PeopleAPI.Controllers
             string requestId)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var request = await _context.FriendRequests.FindAsync(requestId);
             if (request == null || request.ReceiverId != userId)
-                return NotFound("Zaproszenie nie istnieje lub nie jesteś jego odbiorcą.");
+                return NotFound("Friend request not found or you are not its recipient.");
 
             request.Status = "Accepted";
             _context.FriendRequests.Update(request);
@@ -115,7 +115,7 @@ namespace PeopleAPI.Controllers
             _context.Friendships.Add(friendship);
             await _context.SaveChangesAsync();
 
-            return Ok("Zaproszenie zaakceptowane, dodano do znajomych.");
+            return Ok("Friend request accepted.");
         }
 
         [HttpPost("{requestId}/reject")]
@@ -124,23 +124,23 @@ namespace PeopleAPI.Controllers
             string requestId)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var request = await _context.FriendRequests.FindAsync(requestId);
             if (request == null || request.ReceiverId != userId)
-                return NotFound("Zaproszenie nie istnieje lub nie jesteś jego odbiorcą.");
+                return NotFound("Friend request not found or you are not its recipient.");
 
             request.Status = "Rejected";
             _context.FriendRequests.Update(request);
             await _context.SaveChangesAsync();
 
-            return Ok("Zaproszenie odrzucone.");
+            return Ok("Friend request rejected.");
         }
 
         [HttpGet]
@@ -148,13 +148,13 @@ namespace PeopleAPI.Controllers
             [FromHeader(Name = "Authorization")] string authHeader)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-                return Unauthorized("Brak tokena autoryzacyjnego.");
+                return Unauthorized("Missing authorization token.");
 
             var token = authHeader.Substring(7);
             var userId = await GetUserIdFromIdentityAPI(token);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("Nie można zweryfikować użytkownika.");
+                return Unauthorized("Could not verify the user.");
 
             var requests = await _context.FriendRequests
                 .Where(fr => fr.ReceiverId == userId && fr.Status == "Pending")
