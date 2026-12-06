@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,9 +30,9 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "PeopleAPI",
+        Title = "PostAPI",
         Version = "v1",
-        Description = "API for managing people data in the SocialBook application."
+        Description = "API for posts, comments and likes in the SocialBook application."
     });
 });
 builder.Services.AddHttpClient();
@@ -45,7 +45,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "PeopleAPI V1");
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "PostAPI V1");
         c.RoutePrefix = "swagger";
     });
 }
@@ -53,18 +53,19 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowFrontend");
 
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok("healthy"));
 
-var scope = app.Services.CreateScope();
-var services = scope.ServiceProvider;
-try
+using (var scope = app.Services.CreateScope())
 {
-    var context = services.GetRequiredService<ApplicationDbContext>();
-    if (!context.Database.CanConnect())
-        await context.Database.MigrateAsync();
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error during migration: {ex.Message}");
+    try
+    {
+        // Applies pending migrations (creates the database on first run).
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error during migration: {ex.Message}");
+    }
 }
 
 app.Run();

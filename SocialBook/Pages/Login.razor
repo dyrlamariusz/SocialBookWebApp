@@ -2,7 +2,7 @@
 @inject IdentityService IdentityService
 @inject CustomAuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
-@inject DockerServiceChecker dockerChecker
+@inject ApiHealthChecker apiHealth
 
 <h3>Login</h3>
 
@@ -53,7 +53,7 @@ else
 
     private async Task CheckApiAvailability()
     {
-        isIdentityApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-identity-api-1");
+        isIdentityApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Identity);
     }
 
     private async Task HandleLogin()
@@ -71,7 +71,7 @@ else
 
             if (token != null)
             {
-                AuthenticationStateProvider.SetToken("Bearer " + token);
+                AuthenticationStateProvider.SetToken(token);
                 NavigationManager.NavigateTo("/");
             }
             else

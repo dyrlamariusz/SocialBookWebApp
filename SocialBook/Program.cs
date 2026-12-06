@@ -11,33 +11,19 @@ builder.Services.AddScoped<CustomAuthenticationStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(provider => provider.GetRequiredService<CustomAuthenticationStateProvider>());
 
 builder.Services.AddAuthorizationCore();
-builder.Services.AddScoped(sp =>
-{
-    var httpClient = new HttpClient { BaseAddress = new Uri("http://localhost:5001/") };
-    return httpClient;
-});
 
+// Backend URLs come from configuration (appsettings.json / environment variables in docker-compose).
+// Each service attaches the user's JWT from ProtectedLocalStorage before calling an API.
+Uri ApiUrl(ApiService service) => new(new Uri(ApiHealthChecker.GetBaseUrl(builder.Configuration, service)), "api/");
+
+builder.Services.AddScoped(_ => new HttpClient { BaseAddress = ApiUrl(ApiService.Identity) });
 builder.Services.AddScoped<ProtectedLocalStorage>();
 
-builder.Services.AddSingleton<DockerServiceChecker>();
-builder.Services.AddHttpClient<IdentityService>(client =>
-{
-    client.BaseAddress = new Uri("http://localhost:5001/api/");
-});
-builder.Services.AddHttpClient<PeopleService>(client =>
-{
-    var serviceProvider = builder.Services.BuildServiceProvider();
-    var authProvider = serviceProvider.GetRequiredService<CustomAuthenticationStateProvider>();
-    client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authProvider.GetToken());
-    client.BaseAddress = new Uri("http://localhost:5002/api/");
-});
-builder.Services.AddHttpClient<PostService>(client =>
-{
-    var serviceProvider = builder.Services.BuildServiceProvider();
-    var authProvider = serviceProvider.GetRequiredService<CustomAuthenticationStateProvider>();
-    client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authProvider.GetToken());
-    client.BaseAddress = new Uri("http://localhost:5003/api/");
-});
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<ApiHealthChecker>();
+builder.Services.AddHttpClient<IdentityService>(client => client.BaseAddress = ApiUrl(ApiService.Identity));
+builder.Services.AddHttpClient<PeopleService>(client => client.BaseAddress = ApiUrl(ApiService.People));
+builder.Services.AddHttpClient<PostService>(client => client.BaseAddress = ApiUrl(ApiService.Post));
 
 var app = builder.Build();
 

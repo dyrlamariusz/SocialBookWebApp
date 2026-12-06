@@ -1,4 +1,4 @@
-﻿@page "/friends"
+@page "/friends"
 @using SocialBook.Models
 @attribute [Authorize]
 @inject PeopleService PeopleService
@@ -15,7 +15,7 @@ else
         @foreach (var friendRequest in requests)
         {
             <li>
-                <span>@friendRequest.SenderId</span>
+                <span>@friendRequest.SenderName</span>
                 <button @onclick="() => AcceptRequest(friendRequest.Id)">Accept</button>
                 <button @onclick="() => RejectRequest(friendRequest.Id)">Reject</button>
             </li>

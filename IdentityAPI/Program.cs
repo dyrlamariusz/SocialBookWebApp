@@ -1,4 +1,4 @@
-﻿using IdentityAPI.Data;
+using IdentityAPI.Data;
 using IdentityAPI.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -49,6 +49,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+if (string.IsNullOrWhiteSpace(jwtSettings["Secret"]))
+    throw new InvalidOperationException("JwtSettings:Secret is not configured.");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -60,9 +64,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = "IdentityAPI",
-            ValidAudience = "SocialBook",
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("SuperSecretKey123456789JWTSuperSekretnyKlucz"))
+            ValidIssuer = jwtSettings["Issuer"],
+            ValidAudience = jwtSettings["Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Secret"]!))
         };
 
         options.Events = new JwtBearerEvents
@@ -70,7 +74,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnMessageReceived = context =>
             {
                 var authHeader = context.Request.Headers["Authorization"].ToString();
-                Console.WriteLine($"📌 Incoming Authorization Header: {authHeader}");
 
                 if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer "))
                 {
@@ -82,7 +85,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     }
 
                     context.Token = token;
-                    Console.WriteLine($"🔥 Extracted JWT Token: {context.Token}");
                 }
                 return Task.CompletedTask;
             }
@@ -146,6 +148,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok("healthy"));
 
 using (var scope = app.Services.CreateScope())
 {

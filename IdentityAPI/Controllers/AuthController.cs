@@ -1,4 +1,4 @@
-﻿using IdentityAPI.Models;
+using IdentityAPI.Models;
 using IdentityAPI.Models.DTOs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -70,7 +70,6 @@ namespace IdentityAPI.Controllers
             }
 
             var token = GenerateJwtToken(user);
-            Console.WriteLine(token.ToString());
 
             return Ok(new { Token = token });
         }
@@ -80,23 +79,8 @@ namespace IdentityAPI.Controllers
         [HttpGet("me")]
         public async Task<IActionResult> GetCurrentUser()
         {
-            Console.WriteLine("🔍 Debugging JWT Claims:");
-
-            if (!User.Claims.Any())
-            {
-                Console.WriteLine("❌ No claims found in token!");
-                return Unauthorized("User ID not found in token.");
-            }
-
-            foreach (var claim in User.Claims)
-            {
-                Console.WriteLine($"📌 {claim.Type}: {claim.Value}");
-            }
-
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ??
                          User.FindFirstValue("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
-
-            Console.WriteLine($"📌 Extracted userId: {userId}");
 
             if (string.IsNullOrEmpty(userId))
             {
@@ -104,7 +88,6 @@ namespace IdentityAPI.Controllers
             }
 
             var user = await _userManager.FindByIdAsync(userId);
-            Console.WriteLine($"👤 Found User: {user}");
 
             if (user == null)
             {
@@ -131,12 +114,13 @@ namespace IdentityAPI.Controllers
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("SuperSecretKey123456789JWTSuperSekretnyKlucz"));
+            var jwtSettings = _configuration.GetSection("JwtSettings");
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Secret"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
             var token = new JwtSecurityToken(
-                issuer: "IdentityAPI",
-                audience: "SocialBook",
+                issuer: jwtSettings["Issuer"],
+                audience: jwtSettings["Audience"],
                 claims: claims,
                 expires: DateTime.UtcNow.AddHours(1),
                 signingCredentials: creds

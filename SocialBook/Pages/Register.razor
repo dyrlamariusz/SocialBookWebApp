@@ -1,7 +1,7 @@
 ﻿@page "/register"
 @inject IdentityService IdentityService
 @inject NavigationManager NavigationManager
-@inject DockerServiceChecker dockerChecker
+@inject ApiHealthChecker apiHealth
 
 <h3>Register</h3>
 
@@ -59,7 +59,7 @@ else
 
     private async Task CheckApiAvailability()
     {
-        isIdentityApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-identity-api-1");
+        isIdentityApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Identity);
     }
 
     private async Task HandleRegister()

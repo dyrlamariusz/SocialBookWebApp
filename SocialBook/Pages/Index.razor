@@ -1,10 +1,10 @@
-﻿@page "/"
+@page "/"
 @using SocialBook.Models
 @attribute [Authorize]
 @inject PostService PostService
 @inject PeopleService PeopleService
 @inject IdentityService IdentityService
-@inject HttpClient Http
+@inject ApiHealthChecker apiHealth
 
 <PageTitle>Home</PageTitle>
 
@@ -19,7 +19,7 @@
 <h1>Welcome, @userName!</h1>
 
 <button class="btn btn-info mb-3" @onclick="CheckServiceAvailability">
-    🔄 Sprawdź dostępność usług
+    🔄 Check services
 </button>
 
 <div class="container">
@@ -48,7 +48,11 @@
                     @foreach (var post in posts)
                     {
                         <li class="list-group-item">
-                            <strong>@post.AuthorName</strong>: @post.Content
+                            <div class="d-flex justify-content-between">
+                                <strong>@post.AuthorName</strong>
+                                <small class="text-muted">@post.CreatedAt.ToLocalTime().ToString("g") · 👍 @post.Likes · 💬 @(post.Comments?.Count ?? 0)</small>
+                            </div>
+                            <p class="mb-0">@post.Content</p>
                         </li>
                     }
                 </ul>
@@ -115,11 +119,10 @@
 
     private async Task CheckServiceAvailability()
     {
-        var dockerChecker = new DockerServiceChecker();
 
-        isIdentityApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-identity-api-1");
-        isPeopleApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-people-api-1");
-        isPostApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-post-api-1");
+        isIdentityApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Identity);
+        isPeopleApiAvailable = await apiHealth.IsAvailableAsync(ApiService.People);
+        isPostApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Post);
 
         StateHasChanged();
     }

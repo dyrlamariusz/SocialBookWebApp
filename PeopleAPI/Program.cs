@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using PeopleAPI.Data;
 using Microsoft.OpenApi.Models;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -91,18 +91,19 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok("healthy"));
 
-var scope = app.Services.CreateScope();
-var services = scope.ServiceProvider;
-try
+using (var scope = app.Services.CreateScope())
 {
-    var context = services.GetRequiredService<ApplicationDbContext>();
-    if (!context.Database.CanConnect())
-        await context.Database.MigrateAsync();
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error during migration: {ex.Message}");
+    try
+    {
+        // Applies pending migrations (creates the database on first run).
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error during migration: {ex.Message}");
+    }
 }
 
 app.Run();

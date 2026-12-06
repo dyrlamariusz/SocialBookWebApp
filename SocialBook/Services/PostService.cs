@@ -28,26 +28,26 @@ public class PostService
 
     public async Task<List<PostDto>> GetAllPosts()
     {
-        return await _httpClient.GetFromJsonAsync<List<PostDto>>("http://localhost:5003/api/posts");
+        return await _httpClient.GetFromJsonAsync<List<PostDto>>("posts");
     }
 
     public async Task CreatePost(string content)
     {
         await SetAuthorizationHeaderAsync();
         var newPost = new { Content = content };
-        await _httpClient.PostAsJsonAsync("http://localhost:5003/api/posts", newPost);
+        await _httpClient.PostAsJsonAsync("posts", newPost);
     }
 
     public async Task LikePost(string postId)
     {
         await SetAuthorizationHeaderAsync();
-        await _httpClient.PostAsync($"http://localhost:5003/api/likes/{postId}", null);
+        await _httpClient.PostAsync($"likes/{postId}", null);
     }
 
     public async Task AddComment(string postId, string content)
     {
         await SetAuthorizationHeaderAsync();
         var newComment = new { Content = content };
-        await _httpClient.PostAsJsonAsync($"http://localhost:5003/api/posts/{postId}/comment", newComment);
+        await _httpClient.PostAsJsonAsync($"posts/{postId}/comment", newComment);
     }
 }

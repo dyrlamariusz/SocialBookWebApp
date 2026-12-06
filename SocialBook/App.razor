@@ -1,5 +1,5 @@
 ﻿@inject HttpClient HttpClient
-@inject DockerServiceChecker dockerChecker
+@inject ApiHealthChecker apiHealth
 
 @if (!isIdentityApiAvailable)
 {
@@ -59,6 +59,6 @@ else
 
     private async Task CheckApiAvailability()
     {
-        isIdentityApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-identity-api-1");
+        isIdentityApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Identity);
     }
 }

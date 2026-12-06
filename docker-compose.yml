@@ -1,90 +1,115 @@
+# SocialBook: three ASP.NET Core microservices (each with its own SQL Server database)
+# and a Blazor Server frontend. Start everything with:  docker compose up --build
+#
+# Secrets are read from .env (copy .env.example). The defaults below are for local development only.
+
+x-sqlserver: &sqlserver
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  environment:
+    ACCEPT_EULA: "Y"
+    MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-SocialBook_Dev123!}
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+  networks:
+    - socialnetwork
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_URLS: http://0.0.0.0:8080
+
 services:
   sqlserver-identity:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sqlserver-identity
-    expose:
-      - "1433"
-    ports:
-      - "1434:1433"
-    environment:
-      SA_PASSWORD: "MarioKondPassword123"
-      ACCEPT_EULA: "Y"
-    networks:
-      - socialnetwork
+    <<: *sqlserver
+    volumes:
+      - identity-data:/var/opt/mssql
 
   sqlserver-people:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sqlserver-people
-    expose:
-      - "1433"
-    ports:
-      - "1435:1433"
-    environment:
-      SA_PASSWORD: "MarioKondPassword123"
-      ACCEPT_EULA: "Y"
-    networks:
-      - socialnetwork
+    <<: *sqlserver
+    volumes:
+      - people-data:/var/opt/mssql
 
   sqlserver-posts:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sqlserver-posts
-    expose:
-      - "1433"
-    ports:
-      - "1436:1433"
-    environment:
-      SA_PASSWORD: "MarioKondPassword123"
-      ACCEPT_EULA: "Y"
-    networks:
-      - socialnetwork
+    <<: *sqlserver
+    volumes:
+      - posts-data:/var/opt/mssql
 
   identity-api:
     build:
+      context: .
       dockerfile: IdentityAPI/Dockerfile
     ports:
       - "5001:8080"
     environment:
-      - DOTNET_USE_POLLING_FILE_WATCHER=1
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://0.0.0.0:8080
-      - ConnectionStrings__DefaultConnection=Server=sqlserver-identity;Database=IdentityDB;User=sa;Password=MarioKondPassword123;TrustServerCertificate=True;Encrypt=False;
-      - JwtSettings__Secret=SuperSecretKey123456789JWTSuperSekretnyKlucz
-      - JwtSettings__Issuer=IdentityAPI
-      - JwtSettings__Audience=SocialBook
+      <<: *api-env
+      ConnectionStrings__DefaultConnection: Server=sqlserver-identity;Database=IdentityDB;User=sa;Password=${MSSQL_SA_PASSWORD:-SocialBook_Dev123!};TrustServerCertificate=True;Encrypt=False;
+      JwtSettings__Secret: ${JWT_SECRET:-local-development-only-jwt-signing-key-change-me}
     depends_on:
-      - sqlserver-identity
+      sqlserver-identity:
+        condition: service_healthy
     networks:
       - socialnetwork
 
   people-api:
     build:
+      context: .
       dockerfile: PeopleAPI/Dockerfile
     ports:
       - "5002:8080"
     environment:
-      - DOTNET_USE_POLLING_FILE_WATCHER=1
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://0.0.0.0:8080
-      - ConnectionStrings__DefaultConnection=Server=sqlserver-people;Database=PeopleDB;User=sa;Password=MarioKondPassword123;TrustServerCertificate=True;Encrypt=False;
+      <<: *api-env
+      ConnectionStrings__DefaultConnection: Server=sqlserver-people;Database=PeopleDB;User=sa;Password=${MSSQL_SA_PASSWORD:-SocialBook_Dev123!};TrustServerCertificate=True;Encrypt=False;
     depends_on:
-      - sqlserver-people
+      sqlserver-people:
+        condition: service_healthy
+      identity-api:
+        condition: service_started
     networks:
       - socialnetwork
 
   post-api:
     build:
+      context: .
       dockerfile: PostAPI/Dockerfile
     ports:
       - "5003:8080"
     environment:
-      - DOTNET_USE_POLLING_FILE_WATCHER=1
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://0.0.0.0:8080
-      - ConnectionStrings__DefaultConnection=Server=sqlserver-posts;Database=PostDB;User=sa;Password=MarioKondPassword123;TrustServerCertificate=True;Encrypt=False;
+      <<: *api-env
+      ConnectionStrings__DefaultConnection: Server=sqlserver-posts;Database=PostDB;User=sa;Password=${MSSQL_SA_PASSWORD:-SocialBook_Dev123!};TrustServerCertificate=True;Encrypt=False;
     depends_on:
-      - sqlserver-posts
+      sqlserver-posts:
+        condition: service_healthy
+      identity-api:
+        condition: service_started
     networks:
       - socialnetwork
+
+  # Blazor Server frontend: http://localhost:5174
+  socialbook:
+    build:
+      context: .
+      dockerfile: SocialBook/Dockerfile
+    ports:
+      - "5174:8080"
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      Services__IdentityApi: http://identity-api:8080/
+      Services__PeopleApi: http://people-api:8080/
+      Services__PostApi: http://post-api:8080/
+    depends_on:
+      - identity-api
+      - people-api
+      - post-api
+    networks:
+      - socialnetwork
+
+volumes:
+  identity-data:
+  people-data:
+  posts-data:
 
 networks:
   socialnetwork:

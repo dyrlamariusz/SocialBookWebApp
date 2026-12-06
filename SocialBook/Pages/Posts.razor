@@ -1,8 +1,8 @@
-﻿@page "/posts"
+@page "/posts"
 @using SocialBook.Models
 @attribute [Authorize]
 @inject PostService PostService
-@inject DockerServiceChecker dockerChecker
+@inject ApiHealthChecker apiHealth
 
 <h3>Posts</h3>
 
@@ -27,7 +27,20 @@ else
         @foreach (var post in posts)
         {
             <li class="list-group-item">
-                <strong>@post.AuthorName</strong>: @post.Content
+                <div class="d-flex justify-content-between">
+                    <strong>@post.AuthorName</strong>
+                    <small class="text-muted">@post.CreatedAt.ToLocalTime().ToString("g")</small>
+                </div>
+                <p class="mb-2">@post.Content</p>
+                @if (post.Comments?.Count > 0)
+                {
+                    <ul class="list-unstyled ms-3 mb-2 small">
+                        @foreach (var comment in post.Comments)
+                        {
+                            <li>💬 <strong>@comment.UserName</strong>: @comment.Content</li>
+                        }
+                    </ul>
+                }
                 <div>
                     <button class="btn btn-outline-primary btn-sm" @onclick="() => LikePost(post.Id)">Like (@post.Likes)</button>
                     <button class="btn btn-outline-secondary btn-sm" @onclick="() => ToggleComment(post.Id)">Comment</button>
@@ -72,7 +85,7 @@ else
 
     private async Task CheckApiAvailability()
     {
-        isPostApiAvailable = await dockerChecker.IsContainerRunning("socialbookwebapp-master-post-api-1");
+        isPostApiAvailable = await apiHealth.IsAvailableAsync(ApiService.Post);
     }
 
     private async Task LikePost(string postId)

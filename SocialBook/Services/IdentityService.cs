@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -32,7 +32,6 @@ public class IdentityService
         try
         {
             await SetAuthorizationHeaderAsync();
-            Console.WriteLine(_httpClient);
             var user = await _httpClient.GetFromJsonAsync<UserDto>("Auth/me");
             return user;
         }
@@ -48,22 +47,13 @@ public class IdentityService
         var loginRequest = new { Username = username, Password = password };
         var response = await _httpClient.PostAsJsonAsync("Auth/login", loginRequest);
 
-        Console.WriteLine($"Response Status: {response.StatusCode}");
-
         if (!response.IsSuccessStatusCode)
         {
             return null;
         }
 
         var json = await response.Content.ReadAsStringAsync();
-        Console.WriteLine($"🔍 Response JSON: {json}");
-
         var loginResult = JsonSerializer.Deserialize<JsonElement>(json);
-
-        foreach (var property in loginResult.EnumerateObject())
-        {
-            Console.WriteLine($"🔑 Found key: {property.Name} => {property.Value}");
-        }
 
         if (loginResult.TryGetProperty("Token", out var tokenElement) ||
             loginResult.TryGetProperty("token", out tokenElement) ||

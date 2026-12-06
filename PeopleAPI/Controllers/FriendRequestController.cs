@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PeopleAPI.Data;
 using PeopleAPI.DTOs;
@@ -158,6 +158,16 @@ namespace PeopleAPI.Controllers
 
             var requests = await _context.FriendRequests
                 .Where(fr => fr.ReceiverId == userId && fr.Status == "Pending")
+                .OrderByDescending(fr => fr.CreatedAt)
+                .Select(fr => new PeopleAPI.Models.DTOs.FriendRequestDto
+                {
+                    Id = fr.Id,
+                    SenderId = fr.SenderId,
+                    SenderName = _context.Profiles.Where(p => p.UserId == fr.SenderId).Select(p => p.FullName).FirstOrDefault() ?? fr.SenderId,
+                    ReceiverId = fr.ReceiverId,
+                    Status = fr.Status,
+                    CreatedAt = fr.CreatedAt
+                })
                 .ToListAsync();
 
             return Ok(requests);

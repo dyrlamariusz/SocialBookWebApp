@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PeopleAPI.Data;
 using PeopleAPI.DTOs;
@@ -55,11 +55,19 @@ namespace PeopleAPI.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Unauthorized("Nie można zweryfikować użytkownika.");
 
-            var allUsers = await _context.Users
-                .Where(u => u.Id != userId)
+            var friendIds = await _context.Friendships
+                .Where(f => f.UserId == userId || f.FriendId == userId)
+                .Select(f => f.UserId == userId ? f.FriendId : f.UserId)
                 .ToListAsync();
 
-            return Ok(allUsers);
+            var suggestions = await _context.Profiles
+                .Where(p => p.UserId != userId && !friendIds.Contains(p.UserId))
+                .OrderBy(p => p.FullName)
+                .Take(10)
+                .Select(p => new UserDto { Id = p.UserId, FullName = p.FullName, Email = p.Email })
+                .ToListAsync();
+
+            return Ok(suggestions);
         }
 
         [HttpPost("{friendId}/add")]

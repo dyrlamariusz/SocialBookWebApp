@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PostAPI.Data;
 using PostAPI.DTOs;
 using PostAPI.Models;
+using PostAPI.Models.DTOs;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 
@@ -21,7 +22,10 @@ namespace PostAPI.Controllers
             _httpClient = httpClientFactory.CreateClient();
         }
 
-        private async Task<string?> GetUserIdFromIdentityAPI(string token)
+        private async Task<string?> GetUserIdFromIdentityAPI(string token) =>
+            (await GetUserFromIdentityAPI(token))?.Id;
+
+        private async Task<UserDto?> GetUserFromIdentityAPI(string token)
         {
             try
             {
@@ -32,14 +36,16 @@ namespace PostAPI.Controllers
                 if (!response.IsSuccessStatusCode)
                     return null;
 
-                var userDto = await response.Content.ReadFromJsonAsync<UserDto>();
-                return userDto?.Id;
+                return await response.Content.ReadFromJsonAsync<UserDto>();
             }
             catch
             {
                 return null;
             }
         }
+
+        private static string DisplayName(UserDto user) =>
+            string.IsNullOrWhiteSpace(user.FullName) ? user.UserName ?? "Unknown" : user.FullName;
 
         [HttpGet]
         public async Task<IActionResult> GetAllPosts()
@@ -50,26 +56,51 @@ namespace PostAPI.Controllers
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
 
-            return Ok(posts);
+            return Ok(posts.Select(p => new PostDto
+            {
+                Id = p.Id,
+                Content = p.Content,
+                AuthorId = p.UserId,
+                AuthorName = p.AuthorName ?? "Unknown",
+                CreatedAt = p.CreatedAt,
+                Likes = p.Likes.Count,
+                Comments = p.Comments
+                    .OrderBy(c => c.CreatedAt)
+                    .Select(c => new CommentDto
+                    {
+                        Id = c.Id,
+                        PostId = c.PostId,
+                        UserId = c.UserId,
+                        UserName = c.AuthorName ?? "Unknown",
+                        Content = c.Content,
+                        CreatedAt = c.CreatedAt
+                    })
+                    .ToList()
+            }));
         }
 
         [HttpPost]
         public async Task<IActionResult> CreatePost(
             [FromHeader(Name = "Authorization")] string authHeader,
-            [FromBody] Post post)
+            [FromBody] CreatePostDto request)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
                 return Unauthorized("Brak tokena autoryzacyjnego.");
 
             var token = authHeader.Substring(7);
-            var userId = await GetUserIdFromIdentityAPI(token);
+            var user = await GetUserFromIdentityAPI(token);
 
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(user?.Id))
                 return Unauthorized("Nie można zweryfikować użytkownika.");
 
-            post.Id = Guid.NewGuid().ToString();
-            post.CreatedAt = DateTime.UtcNow;
-            post.UserId = userId;
+            var post = new Post
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserId = user.Id,
+                AuthorName = DisplayName(user),
+                Content = request.Content,
+                CreatedAt = DateTime.UtcNow
+            };
 
             _context.Posts.Add(post);
             await _context.SaveChangesAsync();
@@ -81,24 +112,29 @@ namespace PostAPI.Controllers
         public async Task<IActionResult> AddComment(
             [FromHeader(Name = "Authorization")] string authHeader,
             string postId,
-            [FromBody] Comment comment)
+            [FromBody] CreateCommentDto request)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
                 return Unauthorized("Brak tokena autoryzacyjnego.");
 
             var token = authHeader.Substring(7);
-            var userId = await GetUserIdFromIdentityAPI(token);
+            var user = await GetUserFromIdentityAPI(token);
 
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(user?.Id))
                 return Unauthorized("Nie można zweryfikować użytkownika.");
 
             var post = await _context.Posts.FindAsync(postId);
             if (post == null) return NotFound("Post nie znaleziony.");
 
-            comment.Id = Guid.NewGuid().ToString();
-            comment.PostId = postId;
-            comment.UserId = userId;
-            comment.CreatedAt = DateTime.UtcNow;
+            var comment = new Comment
+            {
+                Id = Guid.NewGuid().ToString(),
+                PostId = postId,
+                UserId = user.Id,
+                AuthorName = DisplayName(user),
+                Content = request.Content,
+                CreatedAt = DateTime.UtcNow
+            };
 
             _context.Comments.Add(comment);
             await _context.SaveChangesAsync();

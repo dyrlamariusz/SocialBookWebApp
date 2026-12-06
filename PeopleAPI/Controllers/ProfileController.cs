@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using PeopleAPI.Data;
 using PeopleAPI.DTOs;
 using PeopleAPI.Models;
+using PeopleAPI.Models.DTOs;
 using System.Net.Http.Headers;
-using System.Threading.Tasks;
 
 namespace PeopleAPI.Controllers
 {
@@ -21,7 +21,7 @@ namespace PeopleAPI.Controllers
             _httpClient = httpClientFactory.CreateClient();
         }
 
-        private async Task<string?> GetUserIdFromIdentityAPI(string token)
+        private async Task<UserDto?> GetUserFromIdentityAPI(string token)
         {
             try
             {
@@ -32,8 +32,7 @@ namespace PeopleAPI.Controllers
                 if (!response.IsSuccessStatusCode)
                     return null;
 
-                var userDto = await response.Content.ReadFromJsonAsync<UserDto>();
-                return userDto?.Id;
+                return await response.Content.ReadFromJsonAsync<UserDto>();
             }
             catch
             {
@@ -41,29 +40,26 @@ namespace PeopleAPI.Controllers
             }
         }
 
+        /// <summary>Returns the caller's profile with their friends; creates the profile on first access.</summary>
         [HttpGet]
         public async Task<IActionResult> GetCurrentUserProfile([FromHeader(Name = "Authorization")] string authHeader)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
                 return Unauthorized("Brak tokena autoryzacyjnego.");
 
-            var token = authHeader.Substring(7);
-            var userId = await GetUserIdFromIdentityAPI(token);
-
-            if (string.IsNullOrEmpty(userId))
+            var identityUser = await GetUserFromIdentityAPI(authHeader.Substring(7));
+            if (string.IsNullOrEmpty(identityUser?.Id))
                 return Unauthorized("Nie można zweryfikować użytkownika.");
 
-            var userProfile = await _context.Profiles
-                .FirstOrDefaultAsync(p => p.UserId == userId);
-
+            var userProfile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == identityUser.Id);
             if (userProfile == null)
             {
                 userProfile = new Profile
                 {
                     Id = Guid.NewGuid().ToString(),
-                    UserId = userId,
-                    FullName = "Nowy Użytkownik",
-                    Email = "",
+                    UserId = identityUser.Id,
+                    FullName = string.IsNullOrWhiteSpace(identityUser.FullName) ? "Nowy Użytkownik" : identityUser.FullName,
+                    Email = identityUser.Email ?? "",
                     Bio = "",
                     Location = "",
                     ProfilePictureUrl = ""
@@ -73,32 +69,47 @@ namespace PeopleAPI.Controllers
                 await _context.SaveChangesAsync();
             }
 
-            return Ok(userProfile);
+            return Ok(await ToUserDto(userProfile));
         }
 
         [HttpPut]
-        public async Task<IActionResult> UpdateProfile([FromHeader(Name = "Authorization")] string authHeader, [FromBody] Profile updatedProfile)
+        public async Task<IActionResult> UpdateProfile([FromHeader(Name = "Authorization")] string authHeader, [FromBody] UpdateProfileDto updatedProfile)
         {
             if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
                 return Unauthorized("Brak tokena autoryzacyjnego.");
 
-            var token = authHeader.Substring(7);
-            var userId = await GetUserIdFromIdentityAPI(token);
-
-            if (string.IsNullOrEmpty(userId))
+            var identityUser = await GetUserFromIdentityAPI(authHeader.Substring(7));
+            if (string.IsNullOrEmpty(identityUser?.Id))
                 return Unauthorized("Nie można zweryfikować użytkownika.");
 
-            var profile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == userId);
+            var profile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == identityUser.Id);
             if (profile == null)
                 return NotFound("Profil nie istnieje.");
 
             profile.FullName = updatedProfile.FullName;
-            profile.Bio = updatedProfile.Bio;
-            profile.Location = updatedProfile.Location;
-            profile.ProfilePictureUrl = updatedProfile.ProfilePictureUrl;
+            profile.Email = updatedProfile.Email ?? profile.Email;
+            profile.Bio = updatedProfile.Bio ?? profile.Bio;
+            profile.Location = updatedProfile.Location ?? profile.Location;
+            profile.ProfilePictureUrl = updatedProfile.ProfilePictureUrl ?? profile.ProfilePictureUrl;
 
             await _context.SaveChangesAsync();
-            return Ok(profile);
+            return Ok(await ToUserDto(profile));
+        }
+
+        private async Task<UserDto> ToUserDto(Profile profile)
+        {
+            var friendIds = await _context.Friendships
+                .Where(f => f.UserId == profile.UserId || f.FriendId == profile.UserId)
+                .Select(f => f.UserId == profile.UserId ? f.FriendId : f.UserId)
+                .ToListAsync();
+
+            var friends = await _context.Profiles
+                .Where(p => friendIds.Contains(p.UserId))
+                .OrderBy(p => p.FullName)
+                .Select(p => new FriendDto { Id = p.UserId, FullName = p.FullName })
+                .ToListAsync();
+
+            return new UserDto { Id = profile.UserId, FullName = profile.FullName, Email = profile.Email, Friends = friends };
         }
     }
 }
